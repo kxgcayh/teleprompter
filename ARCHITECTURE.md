@@ -1,0 +1,62 @@
+# Architecture
+
+SwiftUI app with one main object, `RecorderModel`, that connects the camera, the speech recognizer and the text strip.
+
+```
+front camera ──> CameraEngine ──> AVAssetWriter ──> Documents ──> Photos
+microphone ───>      │
+                     └─ same audio buffers ──> SpeechFollower
+                                                    │ transcript
+                                                    v
+PromptTextView <── scroll position ── RecorderModel <──> ScriptMatcher
+```
+
+## Files
+
+| File | Job |
+| --- | --- |
+| `ScriptViews.swift` | `Script` (SwiftData model), list and editor |
+| `SettingsView.swift`, `Settings.swift` | Settings screen; AppStorage keys and default values |
+| `RecorderView.swift` | Recorder screen and camera preview |
+| `RecorderModel.swift` | Recording states, scrolling, fallback, saving to Photos |
+| `CameraEngine.swift` | Capture session and file writing |
+| `CaptureFormat.swift` | Chooses the camera format |
+| `SpeechFollower.swift` | Speech recognition, and telling speech from silence |
+| `ScriptMatcher.swift` | Finds the spoken words in the script |
+| `PromptTextView.swift` | Draws the text, knows the line of each word, gives the per-frame tick |
+
+## Recording states
+
+`preparing → ready → countdown → recording → saving → ready`
+
+`unavailable` replaces `ready` when a permission is missing or the camera can't start. Leaving the app, a phone call or a writer error all end the take the same way as the Stop button, so the recorded part is kept.
+
+## Threads
+
+| Where | What runs there |
+| --- | --- |
+| Main | UI, `RecorderModel`, `ScriptMatcher`, recognition results |
+| `camera.session` queue | Session setup, start and stop |
+| `camera.capture` queue | All video and audio buffers, and everything about the writer |
+
+`SpeechFollower.append` runs on the capture queue, so the data it shares with the main thread is behind a lock.
+
+## Follow voice
+
+1. Each partial transcript goes to `ScriptMatcher`, which uses only the last 8 words, then the last 5 if that fails.
+2. It compares them with the script from 60 words back to 80 words ahead, allowing for misheard, missing and extra words.
+3. Nearby matches may contain mistakes. Jumps of more than 15 words ahead or 3 back need at least 5 words that match almost exactly.
+4. The line with the next word to say moves to the top of the strip.
+
+**Fallback to fixed speed** starts when recognition can't run, or after 3 seconds of speech with no new result, or 10 seconds of speech with no match. Only time with speech counts: in silence the text waits. The next match ends the fallback.
+
+## Decisions
+
+- **AVAssetWriter, not AVCaptureMovieFileOutput:** the same microphone buffers must feed the file and the recognizer.
+- **Frames are rotated by the capture connection,** not by a transform in the file. The orientation is then right in every player, at some processing cost. If 4K 60 drops frames, look here first.
+- **The saved video is not mirrored;** the preview is.
+- **8-bit sRGB formats are preferred,** because they work with both HEVC and H.264.
+- **Takes are written to Documents, not tmp,** so a video that fails to reach Photos can be found in the Files app. The file is also written in 5-second fragments, so it should stay playable if the app is killed.
+- **Speed is in words per minute,** so changing the text size doesn't change the reading pace.
+- **TextKit 1 in `PromptTextView`:** it gives the exact position of every line up front.
+- **Swift 5 language mode:** the capture and speech callbacks come from other threads, and threading is handled by the queues above.

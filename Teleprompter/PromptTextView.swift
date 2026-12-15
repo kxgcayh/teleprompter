@@ -1,0 +1,126 @@
+import SwiftUI
+import UIKit
+
+/// Shows the script and knows on which line each word sits. Also provides the per-frame tick for scrolling.
+final class PromptTextView: UIView {
+    var onTick: ((Double) -> Void)?
+
+    // TextKit 1, because it gives the exact position of every line up front.
+    private let textView = UITextView(usingTextLayoutManager: false)
+    private var text = ""
+    private var words: [ScriptWord] = []
+    private var fontSize = 0.0
+    private var lineTops: [CGFloat] = []
+    private var laidOutSize = CGSize.zero
+    private var link: CADisplayLink?
+
+    private(set) var lineHeight: CGFloat = 1
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        textView.backgroundColor = .clear
+        textView.isUserInteractionEnabled = false
+        textView.showsVerticalScrollIndicator = false
+        textView.contentInsetAdjustmentBehavior = .never
+        textView.textContainer.lineFragmentPadding = 0
+        addSubview(textView)
+        clipsToBounds = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used from a storyboard") }
+
+    func setScript(_ text: String, words: [ScriptWord]) {
+        self.text = text
+        self.words = words
+        layOutText()
+    }
+
+    func setFontSize(_ size: Double) {
+        guard size != fontSize else { return }
+        fontSize = size
+        layOutText()
+    }
+
+    // MARK: Positions
+
+    var offset: CGFloat {
+        get { currentOffset }
+        set {
+            currentOffset = min(max(newValue, 0), lineTops.last ?? 0)
+            textView.contentOffset = CGPoint(x: 0, y: currentOffset)
+        }
+    }
+    // Kept apart from contentOffset, which rounds to whole pixels and would stall slow scrolling.
+    private var currentOffset: CGFloat = 0
+
+    /// The offset that puts this word's line at the top.
+    func offset(ofWord index: Int) -> CGFloat {
+        guard !lineTops.isEmpty else { return 0 }
+        return lineTops[min(max(index, 0), lineTops.count - 1)]
+    }
+
+    var topWord: Int {
+        lineTops.firstIndex { $0 >= currentOffset - lineHeight / 2 } ?? max(lineTops.count - 1, 0)
+    }
+
+    var pointsPerWord: CGFloat {
+        lineTops.isEmpty ? 0 : (lineTops[lineTops.count - 1] + lineHeight) / CGFloat(lineTops.count)
+    }
+
+    // MARK: Layout
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != laidOutSize else { return }
+        laidOutSize = bounds.size
+        layOutText()
+    }
+
+    private func layOutText() {
+        guard fontSize > 0, bounds.width > 0 else { return }
+        let keptWord = topWord
+        let font = UIFont.systemFont(ofSize: fontSize, weight: .semibold)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 4
+        lineHeight = font.lineHeight + paragraph.lineSpacing
+
+        textView.frame = bounds
+        // Room below the text so the last line can reach the top.
+        textView.textContainerInset = UIEdgeInsets(top: 0, left: 0, bottom: max(bounds.height, 0), right: 0)
+        textView.attributedText = NSAttributedString(string: text, attributes: [
+            .font: font, .paragraphStyle: paragraph, .foregroundColor: UIColor.white,
+        ])
+        let layout = textView.layoutManager
+        layout.ensureLayout(for: textView.textContainer)
+        lineTops = words.map { word in
+            let glyph = layout.glyphIndexForCharacter(at: word.range.location)
+            return layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY
+        }
+        offset = offset(ofWord: keptWord)
+    }
+
+    // MARK: Ticks
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        link?.invalidate()
+        link = nil
+        if window != nil {
+            link = CADisplayLink(target: self, selector: #selector(tick))
+            link?.add(to: .main, forMode: .common)
+        }
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        // Capped so a hiccup doesn't make the text jump.
+        onTick?(min(link.targetTimestamp - link.timestamp, 0.1))
+    }
+}
+
+struct PromptText: UIViewRepresentable {
+    let view: PromptTextView
+    let fontSize: Double
+
+    func makeUIView(context: Context) -> PromptTextView { view }
+    func updateUIView(_ view: PromptTextView, context: Context) { view.setFontSize(fontSize) }
+}

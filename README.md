@@ -1,0 +1,43 @@
+# Teleprompter
+
+A personal iPhone teleprompter. It records with the front camera while the script scrolls in a strip right below the Dynamic Island, so your eyes stay near the lens.
+
+Portrait only, iOS 26 or later, built for an iPhone 15. No accounts, no server, no third-party packages.
+
+## Features
+
+- Saved scripts: create, edit, swipe to delete
+- **Follow voice**: the text follows what you say, using on-device speech recognition
+- **Fixed speed**: the text scrolls at a set number of words per minute
+- Records at the best 16:9 resolution and frame rate the front camera offers, and saves to Photos
+- Settings for video format, scrolling, language, and the look of the strip
+
+## Run it on your iPhone
+
+1. Open `Teleprompter.xcodeproj` in Xcode.
+2. Select the **Teleprompter** target > **Signing & Capabilities**, then pick your **Team**.
+3. Connect the iPhone, select it, and press Run.
+
+With a free Apple account the app stops opening after 7 days. Run it from Xcode again to renew it.
+
+## Use it
+
+1. Tap **+** to write a script, then tap the script to open the recorder.
+2. Tap the red button. Scrolling starts when recording starts.
+3. Tap the text strip to pause or resume scrolling. Recording continues.
+4. Tap stop. The video goes to Photos.
+
+## If something goes wrong
+
+| Problem | What to do |
+| --- | --- |
+| A language is missing in Settings | This iPhone can't recognize it on the device. Use fixed speed. |
+| "Voice not recognized, fixed speed" | The app hears you but can't follow. It switches back when it finds your place. |
+| Many dropped frames, or the phone gets hot | Choose 30 fps or 1080p in Settings. |
+| The video is not in Photos | Look in the Files app: On My iPhone > Teleprompter. |
+
+## More
+
+- [PLAN.md](PLAN.md): what is done, what is next
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the code works and why
+- [AGENTS.md](AGENTS.md): rules and commands for coding agents

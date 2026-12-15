@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Records you with the front camera while you read your script.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Records your voice and follows it to scroll the script.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Matches what you say with the script, on this iPhone, so the text scrolls with you.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Saves your finished videos to Photos.</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+</dict>
+</plist>

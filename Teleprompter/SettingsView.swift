@@ -1,0 +1,94 @@
+import Speech
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    @AppStorage(Setting.resolution.key) private var resolution = Setting.resolution.value
+    @AppStorage(Setting.frameRate.key) private var frameRate = Setting.frameRate.value
+    @AppStorage(Setting.codec.key) private var codec = Setting.codec.value
+    @AppStorage(Setting.scrollMode.key) private var scrollMode = Setting.scrollMode.value
+    @AppStorage(Setting.wordsPerMinute.key) private var wordsPerMinute = Setting.wordsPerMinute.value
+    @AppStorage(Setting.fontSize.key) private var fontSize = Setting.fontSize.value
+    @AppStorage(Setting.stripHeight.key) private var stripHeight = Setting.stripHeight.value
+    @AppStorage(Setting.stripOpacity.key) private var stripOpacity = Setting.stripOpacity.value
+    @AppStorage(Setting.mirrorText.key) private var mirrorText = Setting.mirrorText.value
+    @AppStorage(Setting.language.key) private var language = Setting.language.value
+    @AppStorage(Setting.countdown.key) private var countdown = Setting.countdown.value
+
+    @State private var languages: [String] = []
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Resolution", selection: $resolution) {
+                        ForEach(VideoResolution.allCases) { Text($0.label).tag($0) }
+                    }
+                    Picker("Frame rate", selection: $frameRate) {
+                        ForEach(VideoFrameRate.allCases) { Text($0.label).tag($0) }
+                    }
+                    Picker("Codec", selection: $codec) {
+                        ForEach(VideoCodec.allCases) { Text($0.label).tag($0) }
+                    }
+                    Toggle("3-second countdown", isOn: $countdown)
+                } header: {
+                    Text("Recording")
+                } footer: {
+                    Text("If the camera doesn't support a choice, the closest one is used. The recorder shows the actual format.")
+                }
+                Section("Scrolling") {
+                    Picker("Default mode", selection: $scrollMode) {
+                        ForEach(ScrollMode.allCases) { Text($0.label).tag($0) }
+                    }
+                    slider("Speed", text: "\(Int(wordsPerMinute)) wpm", value: $wordsPerMinute, in: Setting.speedRange, step: 10)
+                }
+                Section {
+                    Picker("Language", selection: $language) {
+                        ForEach(languages.contains(language) ? languages : [language] + languages, id: \.self) {
+                            Text(Self.name(of: $0)).tag($0)
+                        }
+                    }
+                    .pickerStyle(.navigationLink)
+                } header: {
+                    Text("Voice")
+                } footer: {
+                    Text("Only languages this iPhone can recognize on the device are listed. For any other language, use fixed speed.")
+                }
+                Section("Text strip") {
+                    slider("Text size", text: "\(Int(fontSize)) pt", value: $fontSize, in: Setting.fontRange, step: 2)
+                    slider("Height", text: "\(Int(stripHeight)) pt", value: $stripHeight, in: 80...320, step: 10)
+                    slider("Opacity", text: stripOpacity.formatted(.percent.precision(.fractionLength(0))), value: $stripOpacity, in: 0...1, step: 0.05)
+                    Toggle("Mirror text", isOn: $mirrorText)
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .task { languages = await Self.onDeviceLanguages() }
+        }
+    }
+
+    private func slider(_ name: String, text: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double) -> some View {
+        VStack {
+            LabeledContent(name, value: text)
+            Slider(value: value, in: range, step: step) { Text(name) }
+        }
+    }
+
+    private static func name(of identifier: String) -> String {
+        Locale.current.localizedString(forIdentifier: identifier) ?? identifier
+    }
+
+    /// Off the main thread, because it creates a recognizer for every language.
+    private nonisolated static func onDeviceLanguages() async -> [String] {
+        await Task.detached {
+            SFSpeechRecognizer.supportedLocales()
+                .filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true }
+                .map { $0.identifier(.bcp47) }
+                .sorted { (Locale.current.localizedString(forIdentifier: $0) ?? $0) < (Locale.current.localizedString(forIdentifier: $1) ?? $1) }
+        }.value
+    }
+}
