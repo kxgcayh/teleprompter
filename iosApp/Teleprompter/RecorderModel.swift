@@ -1,3 +1,4 @@
+import TeleprompterCore
 import AVFoundation
 import Observation
 import Photos
@@ -13,6 +14,18 @@ final class RecorderModel {
         case recording(since: Date)
         case saving
         case reviewing(TakeReview)
+
+        var sharedPhase: RecordingPhase {
+            switch self {
+            case .preparing: .preparing
+            case .unavailable: .unavailable
+            case .ready: .ready
+            case .countdown: .countdown
+            case .recording: .recording
+            case .saving: .saving
+            case .reviewing: .reviewing
+            }
+        }
     }
 
     private(set) var phase = Phase.preparing
@@ -34,9 +47,9 @@ final class RecorderModel {
     @ObservationIgnored let camera = CameraEngine()
     @ObservationIgnored let prompt = PromptTextView()
     @ObservationIgnored private let follower = SpeechFollower()
-    @ObservationIgnored private var matcher: ScriptMatcher
+    @ObservationIgnored private let matcher: ScriptMatcher
     @ObservationIgnored private var isDragging = false
-    @ObservationIgnored private var leadIn: CGFloat = 0
+    @ObservationIgnored private let motion = PromptMotion()
     /// Set when recognition can't run at all, as opposed to stalling for a while.
     @ObservationIgnored private var isVoiceUnavailable = false
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
@@ -109,27 +122,28 @@ final class RecorderModel {
 
     // MARK: Recording
 
+    var canTapRecord: Bool { phase.sharedPhase.action != .none }
+
     func recordButtonTapped(countdown: Bool) {
-        switch phase {
-        case .ready:
+        switch phase.sharedPhase.action {
+        case .start:
             countdownTask = Task { await start(countdown: countdown) }
-        case .countdown:
+        case .cancelCountdown:
             cancelCountdown()
-        case .recording:
+        case .stop:
             Task { await stop(requestReview: true) }
-        case .preparing, .unavailable, .saving, .reviewing:
+        default:
             break
         }
     }
 
     private func start(countdown: Bool) async {
         notice = nil
-        if countdown {
-            for second in [3, 2, 1] {
-                phase = .countdown(second)
-                try? await Task.sleep(for: .seconds(1))
-                if Task.isCancelled { return }
-            }
+        let delay = RecordingFlow.shared.startDelay(countdown: countdown)
+        for second in stride(from: Int(delay), through: 1, by: -1) {
+            phase = .countdown(second)
+            try? await Task.sleep(for: .seconds(1))
+            if Task.isCancelled { return }
         }
         // Also blocks a second tap while the file is being opened.
         phase = .preparing
@@ -244,19 +258,19 @@ final class RecorderModel {
     private func beginScrolling() {
         fallbackReason = nil
         isVoiceUnavailable = false
-        leadIn = 0
+        motion.leadIn = 0
         prompt.dimSpokenWords(through: -1)
         switch scrollMode {
         case .fixed:
             follower.stop()
             // At the start, give time to read the first line before it moves away.
-            if prompt.offset == 0 { leadIn = prompt.lineHeight }
+            if prompt.offset == 0 { motion.leadIn = prompt.lineHeight }
         case .voice:
             matcher.move(to: prompt.topWord - 1)
             if let problem = follower.start(language: language) {
                 isVoiceUnavailable = true
                 fallbackReason = problem
-                if prompt.offset == 0 { leadIn = prompt.lineHeight }
+                if prompt.offset == 0 { motion.leadIn = prompt.lineHeight }
             }
         }
     }
@@ -277,17 +291,14 @@ final class RecorderModel {
             fallbackReason = "Voice not recognized"
         }
         if scrollMode == .fixed || fallbackReason != nil {
-            var distance = prompt.pointsPerWord * wordsPerMinute / 60 * seconds
-            let held = min(leadIn, distance)
-            leadIn -= held
-            distance -= held
-            prompt.offset += distance
+            prompt.offset += motion.fixedStep(pointsPerWord: prompt.pointsPerWord,
+                                              wordsPerMinute: wordsPerMinute, seconds: seconds)
             // Keep the search area on the visible text, so following can pick up again.
             if scrollMode == .voice { matcher.move(to: prompt.topWord - 1) }
         } else {
             // The line with the next word to say goes to the top.
             let target = prompt.offset(ofWord: matcher.position + 1)
-            prompt.offset += (target - prompt.offset) * (1 - exp(-5 * seconds))
+            prompt.offset += motion.voiceStep(offset: prompt.offset, target: target, seconds: seconds)
         }
     }
 }

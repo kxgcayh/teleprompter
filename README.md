@@ -2,7 +2,7 @@
 
 Read your script just below the Dynamic Island while you record with the front camera. The text can follow your voice or scroll at a steady speed. When you stop, play back the take and decide whether to keep it in Photos or delete it.
 
-Portrait only, iOS 26 or later, built for an iPhone 15. No accounts, no server, no third-party packages.
+Portrait only, iOS 26 or later, built for an iPhone 15. No accounts or server. The SwiftUI app uses a Kotlin Multiplatform library for recording decisions, voice following and scrolling. The Android target builds the library only.
 
 ![Scripts, editor, settings, text strip preview, recorder, countdown, voice following, paused scrolling and take review](Screenshots/overview.png)
 
@@ -16,11 +16,20 @@ Portrait only, iOS 26 or later, built for an iPhone 15. No accounts, no server, 
 - Preview the text strip in Settings and adjust its size, width, opacity and mirroring.
 - Choose the recording format and lock exposure and focus where the camera supports them.
 
+## Project layout
+
+- `iosApp/` contains the SwiftUI app, its Xcode project, permissions and Swift tests.
+- `shared/` contains the Kotlin Multiplatform library. Shared logic lives in `src/commonMain/kotlin/` and tests in `src/commonTest/kotlin/`.
+- The Gradle wrapper and project settings live at the repository root.
+
 ## Run it on your iPhone
 
-1. Open `Teleprompter.xcodeproj` in Xcode.
-2. Select the **Teleprompter** target > **Signing & Capabilities**, then pick your **Team**.
-3. Connect the iPhone, select it, and press Run.
+On an Apple silicon Mac, install Xcode, a JDK (Java development kit, 17 or later) and Android SDK platform 36 with Build Tools 36.0.0. Android Studio includes a JDK. Xcode uses it at the default installation path when `JAVA_HOME` is unset. Set `sdk.dir` in an untracked `local.properties` at the repository root if the SDK is unavailable to Xcode.
+
+1. Run `./gradlew :shared:tasks` from the repository root to check setup. The first build downloads Gradle, Kotlin and native compiler tools.
+2. Open `iosApp/Teleprompter.xcodeproj` in Xcode. Its build script compiles the shared framework.
+3. Select the **Teleprompter** target > **Signing & Capabilities**, then pick your **Team**.
+4. Connect the iPhone, select it, and press Run.
 
 With a free Apple account the app stops opening after 7 days. Run it from Xcode again to renew it.
 

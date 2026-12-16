@@ -1,5 +1,14 @@
 # Plan
 
+## Kotlin Multiplatform
+
+- [x] Add a shared Android and iOS library and link it to the existing SwiftUI app.
+- [x] Share matching, voice detection, camera format selection, recording decisions and scroll calculations.
+- [x] The user confirmed on December 16, 2026 that the Kotlin build passed iPhone 15 testing for English and Indonesian voice following, fixed-speed scrolling, dragging, recording, playback, saving and deletion.
+- [ ] Verify countdown cancellation and interruption recovery with Kotlin linked.
+- [x] Group the native Xcode project and tests under `iosApp/` alongside `shared/`.
+- [ ] Build an Android app in `androidApp/` using the shared library.
+
 ## Indonesian voice following
 
 - [x] Confirmed that Apple offers Indonesian through DictationTranscriber on the iPhone 15. Downloaded its offline model.

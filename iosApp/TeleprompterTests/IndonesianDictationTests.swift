@@ -30,7 +30,7 @@ struct IndonesianDictationTests {
     }
 
     @Test func followsIndonesianAfterRestart() {
-        var matcher = ScriptMatcher(script: "Selamat pagi semuanya. Hari ini saya ingin berbagi cerita tentang perjalanan saya ke pantai.")
+        let matcher = ScriptMatcher(script: "Selamat pagi semuanya. Hari ini saya ingin berbagi cerita tentang perjalanan saya ke pantai.")
         let started = matcher.advance(heard: "selamat pagi semuanya hari ini")
         #expect(started)
         #expect(matcher.position == 4)

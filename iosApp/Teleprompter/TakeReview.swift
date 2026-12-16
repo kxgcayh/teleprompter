@@ -1,3 +1,4 @@
+import TeleprompterCore
 import AVKit
 import SwiftUI
 
@@ -6,7 +7,8 @@ struct TakeReview: Equatable {
     let droppedFrames: Int
 
     init?(take: FinishedRecording, requested: Bool, active: Bool) {
-        guard requested, active, take.error == nil else { return nil }
+        guard RecordingFlow.shared.shouldReview(requested: requested, active: active,
+                                                writerFailed: take.error != nil) else { return nil }
         url = take.url
         droppedFrames = take.droppedFrames
     }

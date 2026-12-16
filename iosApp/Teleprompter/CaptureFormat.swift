@@ -1,3 +1,4 @@
+import TeleprompterCore
 import AVFoundation
 
 /// The parts of a camera format that matter when choosing one.
@@ -11,21 +12,13 @@ struct CaptureFormat: Equatable {
 
     /// Picks the resolution first, then the frame rate closest to the target. Only 16:9 is used.
     static func choose(from formats: [CaptureFormat], resolution: VideoResolution, frameRate: VideoFrameRate) -> (index: Int, rate: Double)? {
-        let wide = formats.indices.filter { formats[$0].width * 9 == formats[$0].height * 16 }
-        let heights = wide.map { formats[$0].height }
-        guard let height = heights.filter({ $0 <= resolution.maxHeight }).max() ?? heights.min() else { return nil }
-
-        func rate(_ format: CaptureFormat) -> Double { min(max(frameRate.target, format.minRate), format.maxRate) }
-        let best = wide.filter { formats[$0].height == height }.min { a, b in
-            let (a, b) = (formats[a], formats[b])
-            let (missA, missB) = (abs(rate(a) - frameRate.target), abs(rate(b) - frameRate.target))
-            // Compare rates directly: near greatestFiniteMagnitude the differences round to equal.
-            if rate(a) != rate(b) { return missA == missB ? rate(a) > rate(b) : missA < missB }
-            if a.isStandard != b.isStandard { return a.isStandard }
-            // High-speed formats trade image quality for speed.
-            return a.maxRate < b.maxRate
+        let candidates = formats.map {
+            VideoFormat(width: Int64($0.width), height: Int64($0.height),
+                        minRate: $0.minRate, maxRate: $0.maxRate, standard: $0.isStandard)
         }
-        return best.map { ($0, rate(formats[$0])) }
+        let choice = FormatSelection.shared.choose(formats: candidates, maxHeight: Int64(resolution.maxHeight),
+                                                   target: frameRate.target)
+        return choice.map { (Int($0.index), $0.rate) }
     }
 }
 

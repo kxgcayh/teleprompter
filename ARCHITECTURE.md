@@ -11,7 +11,16 @@ microphone ───>      │
 PromptTextView <── scroll position ── RecorderModel <──> ScriptMatcher
 ```
 
-## Files
+## Shared Kotlin library
+
+The Gradle wrapper builds `:shared` for Android, iPhone and the Apple silicon simulator. The Xcode project in `iosApp/` runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode` from the repository root before compiling Swift and links the static `TeleprompterCore` framework. Android has host tests but no app yet.
+
+- Swift splits and normalizes text, keeping the original TextKit ranges. Kotlin's `WordMatcher` receives tokens and returns the last matched word index. Each script has its own matcher.
+- `VoiceDetector` tracks noise per listening session using levels and durations. Audio buffers stay in Swift. `FormatSelection` returns an index into the original camera format list and a frame rate.
+- `RecordingPhase` maps record taps to actions. `RecordingFlow` decides countdown duration and review eligibility. Swift holds dates, files and error messages and performs asynchronous camera and Photos operations.
+- `PromptMotion` calculates per-frame movement and tracks the remaining first-line delay. TextKit supplies the geometry and applies the offset on the main thread.
+
+## iOS files in `iosApp/Teleprompter/`
 
 | File | Job |
 | --- | --- |
@@ -21,10 +30,10 @@ PromptTextView <── scroll position ── RecorderModel <──> ScriptMatch
 | `TakeReview.swift` | Review eligibility, local playback and confirmed deletion |
 | `RecorderModel.swift` | Recording states, scrolling, fallback, saving to Photos |
 | `CameraEngine.swift` | Capture session and file writing |
-| `CaptureFormat.swift` | Chooses the camera format |
-| `SpeechFollower.swift` | Speech recognition, and telling speech from silence |
+| `CaptureFormat.swift` | Maps camera formats to shared candidates |
+| `SpeechFollower.swift` | Speech recognition and audio level measurement |
 | `IndonesianDictation.swift` | Indonesian language files, audio conversion and streaming dictation |
-| `ScriptMatcher.swift` | Finds the spoken words in the script |
+| `ScriptMatcher.swift` | Tokenizes text and bridges the shared matcher |
 | `PromptTextView.swift` | Shared strip layout and fades. The recorder tracks word positions and requests per-frame ticks. Settings uses a static sample without ticks. |
 
 ## Recording states

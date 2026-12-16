@@ -7,3 +7,6 @@ build/
 *.dSYM*
 .ecc/memory/
 .claude/settings.local.json
+.gradle/
+.kotlin/
+local.properties

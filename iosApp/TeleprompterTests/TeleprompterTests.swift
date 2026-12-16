@@ -10,7 +10,7 @@ struct ScriptMatcherTests {
     """
 
     private func reading(_ spoken: String, from start: Int = -1) -> (matcher: ScriptMatcher, matched: Bool) {
-        var matcher = ScriptMatcher(script: script)
+        let matcher = ScriptMatcher(script: script)
         matcher.move(to: start)
         var matched = false
         let words = spoken.split(separator: " ")
@@ -24,7 +24,7 @@ struct ScriptMatcherTests {
 
     @Test func followsCleanReading() {
         let words = ScriptWord.split(script).map(\.text)
-        var matcher = ScriptMatcher(script: script)
+        let matcher = ScriptMatcher(script: script)
         for count in 1...words.count {
             let result = matcher.advance(heard: words.prefix(count).joined(separator: " "))
             #expect(result)
@@ -57,14 +57,14 @@ struct ScriptMatcherTests {
     }
 
     @Test func survivesTranscriptReset() {
-        var matcher = reading("hello everyone and welcome back").matcher
+        let matcher = reading("hello everyone and welcome back").matcher
         let matched = matcher.advance(heard: "to")
         #expect(matched)
         #expect(word(matcher) == "to")
     }
 
     @Test func handlesEmptyScript() {
-        var matcher = ScriptMatcher(script: " \n")
+        let matcher = ScriptMatcher(script: " \n")
         let matched = matcher.advance(heard: "hello")
         #expect(!matched)
     }
@@ -107,7 +107,7 @@ struct CaptureFormatTests {
 
 struct VoiceActivityTests {
     @Test func separatesSpeechFromRoomNoise() {
-        var voice = VoiceActivity()
+        let voice = VoiceActivity()
         for _ in 0..<200 {
             let noise = voice.isSpeech(level: -58, duration: 0.02)
             #expect(!noise)

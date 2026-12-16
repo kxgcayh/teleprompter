@@ -230,10 +230,7 @@ struct RecorderView: View {
 
     private var recordButton: some View {
         let showsStop = model.phase != .ready
-        let isEnabled: Bool = switch model.phase {
-        case .ready, .countdown, .recording: true
-        case .preparing, .unavailable, .saving, .reviewing: false
-        }
+        let isEnabled = model.canTapRecord
         return Button { model.recordButtonTapped(countdown: countdown) } label: {
             ZStack {
                 Circle().stroke(.white, lineWidth: 4).frame(width: 72, height: 72)

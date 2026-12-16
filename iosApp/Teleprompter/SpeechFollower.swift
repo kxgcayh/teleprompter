@@ -1,3 +1,4 @@
+import TeleprompterCore
 import Accelerate
 import AVFoundation
 import Speech
@@ -156,15 +157,7 @@ final class SpeechFollower: @unchecked Sendable {
     }
 }
 
-/// Tells speech from background noise by comparing the level with a slowly rising noise floor.
-struct VoiceActivity {
-    private var floor: Float = -50
-
-    mutating func isSpeech(level: Float, duration: Double) -> Bool {
-        floor = level < floor ? max(level, -80) : min(floor + Float(duration), -30)
-        return level > max(floor + 10, -50)
-    }
-}
+typealias VoiceActivity = VoiceDetector
 
 private extension CMSampleBuffer {
     /// Average level in dBFS, or nil for an unexpected audio format.
