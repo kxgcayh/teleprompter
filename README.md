@@ -25,7 +25,11 @@ With a free Apple account the app stops opening after 7 days. Run it from Xcode 
 1. Tap **+** to write a script, then tap the script to open the recorder.
 2. Tap the red button. Scrolling starts when recording starts.
 3. Tap the text strip to pause or resume scrolling. Recording continues.
-4. Tap stop. The video goes to Photos.
+4. Drag the text to move it by hand. Dragging before you record sets where the take starts.
+5. The controls hide while recording. Tap the preview to show or hide them.
+6. Tap stop. The video goes to Photos.
+
+Drag the small handle under the text to resize the strip. To move your eyes less, lower **Text width** in Settings.
 
 ## If something goes wrong
 

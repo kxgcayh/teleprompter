@@ -10,12 +10,20 @@ struct RecorderView: View {
     @AppStorage(Setting.frameRate.key) private var frameRate = Setting.frameRate.value
     @AppStorage(Setting.wordsPerMinute.key) private var wordsPerMinute = Setting.wordsPerMinute.value
     @AppStorage(Setting.fontSize.key) private var fontSize = Setting.fontSize.value
+    @AppStorage(Setting.textWidth.key) private var textWidth = Setting.textWidth.value
     @AppStorage(Setting.stripHeight.key) private var stripHeight = Setting.stripHeight.value
     @AppStorage(Setting.stripOpacity.key) private var stripOpacity = Setting.stripOpacity.value
     @AppStorage(Setting.mirrorText.key) private var mirrorText = Setting.mirrorText.value
     @AppStorage(Setting.countdown.key) private var countdown = Setting.countdown.value
 
     @State private var model: RecorderModel
+    /// Only matters during a take, when the controls are hidden until the preview is tapped.
+    @State private var showsControls = false
+    // Gesture states, because they also reset when the system cancels the drag.
+    @GestureState private var textDrag: CGFloat?
+    @GestureState private var resizeDrag: CGFloat?
+
+    private var hidesControls: Bool { model.isBusy && !showsControls }
 
     init(script: Script) {
         let scrollMode = AppStorage(wrappedValue: Setting.scrollMode.value, Setting.scrollMode.key).wrappedValue
@@ -29,6 +37,11 @@ struct RecorderView: View {
         ZStack {
             CameraPreview(session: model.camera.session)
                 .ignoresSafeArea()
+                .onTapGesture { if model.isRecording { showsControls.toggle() } }
+                .accessibilityElement()
+                .accessibilityLabel("Camera preview")
+                .accessibilityHint("Shows or hides the controls while recording")
+                .accessibilityAddTraits(.isButton)
             // Inside the safe area, so the strip starts right below the Dynamic Island.
             VStack(spacing: 8) {
                 strip
@@ -61,6 +74,8 @@ struct RecorderView: View {
         .onChange(of: scenePhase) {
             if scenePhase == .background { Task { await model.stopForInterruption() } }
         }
+        .onChange(of: model.isRecording) { showsControls = false }
+        .animation(.easeInOut(duration: 0.2), value: hidesControls)
         .onChange(of: wordsPerMinute) { model.wordsPerMinute = wordsPerMinute }
         .alert("Recording", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
@@ -72,16 +87,45 @@ struct RecorderView: View {
     private var strip: some View {
         PromptText(view: model.prompt, fontSize: fontSize)
             .scaleEffect(x: mirrorText ? -1 : 1)
-            .padding(.horizontal, 16)
+            .containerRelativeFrame(.horizontal) { width, _ in max(width - 32, 0) * textWidth }
             .padding(.vertical, 4)
+            .frame(maxWidth: .infinity)
             .frame(height: stripHeight)
             .background(.black.opacity(stripOpacity))
             .contentShape(Rectangle())
             .onTapGesture { model.togglePause() }
+            .gesture(DragGesture(minimumDistance: 10).updating($textDrag) { value, state, _ in state = value.translation.height })
+            .onChange(of: textDrag) { old, new in
+                if let new { model.drag(by: new - (old ?? new)) } else { model.endDrag() }
+            }
             .accessibilityElement()
             .accessibilityLabel("Script")
             .accessibilityHint("Pauses or resumes scrolling while recording")
             .accessibilityAddTraits(.isButton)
+            .overlay(alignment: .bottom) { if !hidesControls { resizeHandle } }
+    }
+
+    private var resizeHandle: some View {
+        Capsule()
+            .fill(.white.opacity(0.6))
+            .frame(width: 40, height: 5)
+            .frame(width: 100, height: 28, alignment: .bottom)
+            .padding(.bottom, 4)
+            .contentShape(Rectangle())
+            // Global, because the handle itself moves during the drag.
+            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global).updating($resizeDrag) { value, state, _ in state = value.translation.height })
+            .onChange(of: resizeDrag) { old, new in
+                if let new { resizeStrip(by: new - (old ?? new)) }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Strip height")
+            .accessibilityValue("\(Int(stripHeight)) points")
+            .accessibilityAdjustableAction { resizeStrip(by: $0 == .increment ? 20 : -20) }
+    }
+
+    private func resizeStrip(by distance: CGFloat) {
+        let range = Setting.stripHeightRange
+        stripHeight = min(max(stripHeight + distance, range.lowerBound), range.upperBound)
     }
 
     @ViewBuilder private var status: some View {
@@ -118,6 +162,29 @@ struct RecorderView: View {
 
     private var controls: some View {
         VStack(spacing: 16) {
+            if !hidesControls { adjustments }
+            ZStack {
+                recordButton
+                if !hidesControls {
+                    HStack {
+                        Button { dismiss() } label: {
+                            Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 48, height: 48)
+                        }
+                        .accessibilityLabel("Close")
+                        .disabled(model.isBusy)
+                        .opacity(model.isBusy ? 0.3 : 1)
+                        Spacer()
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .background(.black.opacity(hidesControls ? 0 : 0.5))
+    }
+
+    private var adjustments: some View {
+        VStack(spacing: 16) {
             Picker("Scroll mode", selection: $model.scrollMode) {
                 ForEach(ScrollMode.allCases) { Text($0.label).tag($0) }
             }
@@ -127,21 +194,7 @@ struct RecorderView: View {
                 Spacer()
                 adjuster("Text size", text: "\(Int(fontSize)) pt", value: $fontSize, step: 2, range: Setting.fontRange)
             }
-            ZStack {
-                recordButton
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 48, height: 48)
-                    }
-                    .accessibilityLabel("Close")
-                    .disabled(model.isBusy)
-                    .opacity(model.isBusy ? 0.3 : 1)
-                    Spacer()
-                }
-            }
         }
-        .padding(16)
-        .background(.black.opacity(0.5))
     }
 
     private func adjuster(_ name: String, text: String, value: Binding<Double>, step: Double, range: ClosedRange<Double>) -> some View {

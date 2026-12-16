@@ -72,8 +72,21 @@ final class PromptTextView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.size != laidOutSize else { return }
+        let isSameWidth = bounds.width == laidOutSize.width
         laidOutSize = bounds.size
-        layOutText()
+        if isSameWidth {
+            // The lines stay where they are, so resizing the strip doesn't move the text.
+            fitHeight()
+            offset = currentOffset
+        } else {
+            layOutText()
+        }
+    }
+
+    private func fitHeight() {
+        textView.frame = bounds
+        // Room below the text so the last line can reach the top.
+        textView.textContainerInset = UIEdgeInsets(top: 0, left: 0, bottom: max(bounds.height, 0), right: 0)
     }
 
     private func layOutText() {
@@ -84,9 +97,7 @@ final class PromptTextView: UIView {
         paragraph.lineSpacing = 4
         lineHeight = font.lineHeight + paragraph.lineSpacing
 
-        textView.frame = bounds
-        // Room below the text so the last line can reach the top.
-        textView.textContainerInset = UIEdgeInsets(top: 0, left: 0, bottom: max(bounds.height, 0), right: 0)
+        fitHeight()
         textView.attributedText = NSAttributedString(string: text, attributes: [
             .font: font, .paragraphStyle: paragraph, .foregroundColor: UIColor.white,
         ])

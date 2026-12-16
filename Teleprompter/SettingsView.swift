@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage(Setting.scrollMode.key) private var scrollMode = Setting.scrollMode.value
     @AppStorage(Setting.wordsPerMinute.key) private var wordsPerMinute = Setting.wordsPerMinute.value
     @AppStorage(Setting.fontSize.key) private var fontSize = Setting.fontSize.value
+    @AppStorage(Setting.textWidth.key) private var textWidth = Setting.textWidth.value
     @AppStorage(Setting.stripHeight.key) private var stripHeight = Setting.stripHeight.value
     @AppStorage(Setting.stripOpacity.key) private var stripOpacity = Setting.stripOpacity.value
     @AppStorage(Setting.mirrorText.key) private var mirrorText = Setting.mirrorText.value
@@ -57,7 +58,8 @@ struct SettingsView: View {
                 }
                 Section("Text strip") {
                     slider("Text size", text: "\(Int(fontSize)) pt", value: $fontSize, in: Setting.fontRange, step: 2)
-                    slider("Height", text: "\(Int(stripHeight)) pt", value: $stripHeight, in: 80...320, step: 10)
+                    slider("Text width", text: textWidth.formatted(.percent.precision(.fractionLength(0))), value: $textWidth, in: Setting.textWidthRange, step: 0.05)
+                    slider("Height", text: "\(Int(stripHeight)) pt", value: $stripHeight, in: Setting.stripHeightRange, step: 10)
                     slider("Opacity", text: stripOpacity.formatted(.percent.precision(.fractionLength(0))), value: $stripOpacity, in: 0...1, step: 0.05)
                     Toggle("Mirror text", isOn: $mirrorText)
                 }

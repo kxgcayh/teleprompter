@@ -1,6 +1,6 @@
 # Plan
 
-## Now: test version 1 on the iPhone
+## Now: test on the iPhone
 
 The app builds and its unit tests pass. None of this has been tested on a real device yet:
 
@@ -12,15 +12,11 @@ The app builds and its unit tests pass. None of this has been tested on a real d
 - [ ] Fallback to fixed speed, and back to following
 - [ ] Leaving the app during a take keeps the recorded part
 - [ ] Is Indonesian in the language list in Settings?
+- [ ] Follow voice: drag the text to another sentence and read from there. It should follow from the new place
+- [ ] Dragging the text and the strip's bottom handle feels right with a finger
+- [ ] The app icon looks good on the home screen
 
-Fix what fails here before starting the next section.
-
-## Next: first polish round (proposed)
-
-- [ ] Drag the strip to move the text, for when voice following jumps to the wrong place
-- [ ] Text width setting, so the eyes move less from side to side
-- [ ] Hide the controls while recording, except the timer and Stop; tap the preview to show them
-- [ ] App icon
+Fix what fails here before adding more.
 
 ## Later: ideas
 
@@ -38,3 +34,4 @@ Landscape, iPad, video editing, accounts, sync, App Store release.
 ## Done
 
 - [x] Version 1: scripts, recorder, both scroll modes, settings, saving to Photos
+- [x] First polish round: drag the text, resize the strip, text width setting, controls hidden while recording, app icon

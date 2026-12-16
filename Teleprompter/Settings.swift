@@ -48,6 +48,8 @@ enum Setting {
     static let scrollMode = (key: "scrollMode", value: ScrollMode.voice)
     static let wordsPerMinute = (key: "wordsPerMinute", value: 140.0)
     static let fontSize = (key: "fontSize", value: 26.0)
+    /// Share of the available width.
+    static let textWidth = (key: "textWidth", value: 1.0)
     static let stripHeight = (key: "stripHeight", value: 150.0)
     static let stripOpacity = (key: "stripOpacity", value: 0.55)
     static let mirrorText = (key: "mirrorText", value: false)
@@ -56,4 +58,6 @@ enum Setting {
 
     static let speedRange = 60.0...260.0
     static let fontRange = 16.0...48.0
+    static let textWidthRange = 0.4...1.0
+    static let stripHeightRange = 80.0...320.0
 }

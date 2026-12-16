@@ -50,6 +50,8 @@ PromptTextView <── scroll position ── RecorderModel <──> ScriptMatch
 
 **Fallback to fixed speed** starts when recognition can't run, or after 3 seconds of speech with no new result, or 10 seconds of speech with no match. Only time with speech counts: in silence the text waits. The next match ends the fallback.
 
+**Dragging the text** stops scrolling until the finger is lifted. Recognition then restarts and matching continues from the line at the top, so words heard before the drag can't pull the text back.
+
 ## Decisions
 
 - **AVAssetWriter, not AVCaptureMovieFileOutput:** the same microphone buffers must feed the file and the recognizer.

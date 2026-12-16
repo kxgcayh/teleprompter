@@ -31,6 +31,7 @@ final class RecorderModel {
     @ObservationIgnored let prompt = PromptTextView()
     @ObservationIgnored private let follower = SpeechFollower()
     @ObservationIgnored private var matcher: ScriptMatcher
+    @ObservationIgnored private var isDragging = false
     @ObservationIgnored private var leadIn: CGFloat = 0
     /// Set when recognition can't run at all, as opposed to stalling for a while.
     @ObservationIgnored private var isVoiceUnavailable = false
@@ -105,7 +106,6 @@ final class RecorderModel {
 
     private func start(countdown: Bool) async {
         notice = nil
-        prompt.offset = 0
         if countdown {
             for second in [3, 2, 1] {
                 phase = .countdown(second)
@@ -119,7 +119,6 @@ final class RecorderModel {
             try await camera.startRecording(codec: codec)
             phase = .recording(since: .now)
             isPaused = false
-            matcher.move(to: -1)
             beginScrolling()
             // The app may have been left in the moment between the tap and the start.
             if UIApplication.shared.applicationState == .background { await stop() }
@@ -174,6 +173,20 @@ final class RecorderModel {
         if isRecording { isPaused.toggle() }
     }
 
+    /// Moves the text by hand. Scrolling waits until the finger is lifted.
+    func drag(by distance: CGFloat) {
+        guard phase != .saving else { return }
+        isDragging = true
+        prompt.offset -= distance
+    }
+
+    func endDrag() {
+        guard isDragging else { return }
+        isDragging = false
+        // Also restarts recognition, so words heard earlier can't pull the text back.
+        if isRecording { beginScrolling() }
+    }
+
     /// Starts scrolling from what is on screen now, in the current mode.
     private func beginScrolling() {
         fallbackReason = nil
@@ -195,7 +208,7 @@ final class RecorderModel {
     }
 
     private func follow(_ transcript: String) {
-        guard isRecording, !isPaused, scrollMode == .voice else { return }
+        guard isRecording, !isPaused, !isDragging, scrollMode == .voice else { return }
         if matcher.advance(heard: transcript) {
             follower.noteMatch()
             fallbackReason = nil
@@ -203,7 +216,7 @@ final class RecorderModel {
     }
 
     private func scroll(seconds: Double) {
-        guard isRecording, !isPaused else { return }
+        guard isRecording, !isPaused, !isDragging else { return }
         if scrollMode == .voice, !isVoiceUnavailable, fallbackReason == nil, follower.isStalled {
             fallbackReason = "Voice not recognized"
         }
