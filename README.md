@@ -4,6 +4,8 @@ A personal iPhone teleprompter. It records with the front camera while the scrip
 
 Portrait only, iOS 26 or later, built for an iPhone 15. No accounts, no server, no third-party packages.
 
+![Teleprompter screens showing the script list, editor, settings, recording controls, and text strip preview](Screenshots/overview.png)
+
 ## Features
 
 - Saved scripts: create, edit, swipe to delete
