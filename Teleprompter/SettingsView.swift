@@ -157,8 +157,8 @@ private struct StripPreview: View {
     }()
 
     var body: some View {
-        PromptStrip(prompt: sample)
-            .background(LinearGradient(colors: [.indigo, .teal], startPoint: .topLeading, endPoint: .bottomTrailing))
+        PromptStrip(prompt: sample, topInset: 8)
+            .background(Color(uiColor: .systemGray))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

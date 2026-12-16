@@ -11,6 +11,21 @@ struct FinishedRecording {
     let error: Error?
 }
 
+struct CameraLocks: OptionSet, Sendable {
+    let rawValue: Int
+    static let exposure = CameraLocks(rawValue: 1)
+    static let focus = CameraLocks(rawValue: 2)
+
+    var label: String {
+        switch self {
+        case [.exposure, .focus]: "Exposure and focus"
+        case .exposure: "Exposure"
+        case .focus: "Focus"
+        default: ""
+        }
+    }
+}
+
 /// Front camera and microphone capture, written to disk with AVAssetWriter.
 /// Session setup runs on `sessionQueue`; everything about the writer runs on `captureQueue`.
 final class CameraEngine: NSObject, @unchecked Sendable {
@@ -26,6 +41,8 @@ final class CameraEngine: NSObject, @unchecked Sendable {
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioDataOutput()
     private var isActive = false
+    private var videoDevice: AVCaptureDevice?
+    private var locks: CameraLocks = []
     private var observers: [NSObjectProtocol] = []
 
     private final class Recording {
@@ -47,14 +64,14 @@ final class CameraEngine: NSObject, @unchecked Sendable {
     // MARK: Session
 
     /// Sets up and starts the camera. Returns a short description of the format in use.
-    func start(resolution: VideoResolution, frameRate: VideoFrameRate) async throws -> String {
+    func start(resolution: VideoResolution, frameRate: VideoFrameRate) async throws -> (String, CameraLocks) {
         try await withCheckedThrowingContinuation { continuation in
             sessionQueue.async {
                 continuation.resume(with: Result {
                     let description = try self.configure(resolution: resolution, frameRate: frameRate)
                     self.isActive = true
                     self.session.startRunning()
-                    return description
+                    return (description, self.locks)
                 })
             }
         }
@@ -64,8 +81,44 @@ final class CameraEngine: NSObject, @unchecked Sendable {
         sessionQueue.async {
             self.isActive = false
             self.session.stopRunning()
+            try? self.applyLock(false)
+            self.videoDevice = nil
             self.observers.forEach(NotificationCenter.default.removeObserver)
             self.observers = []
+        }
+    }
+
+    func setReviewing(_ reviewing: Bool) async {
+        await withCheckedContinuation { continuation in
+            sessionQueue.async {
+                self.isActive = !reviewing
+                if reviewing {
+                    self.session.stopRunning()
+                } else if self.videoDevice != nil {
+                    self.session.startRunning()
+                }
+                continuation.resume()
+            }
+        }
+    }
+
+    func setLocked(_ locked: Bool) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            sessionQueue.async {
+                continuation.resume(with: Result { try self.applyLock(locked) })
+            }
+        }
+    }
+
+    private func applyLock(_ locked: Bool) throws {
+        guard let camera = videoDevice, !locks.isEmpty else { return }
+        try camera.lockForConfiguration()
+        defer { camera.unlockForConfiguration() }
+        if locks.contains(.exposure) {
+            camera.exposureMode = locked ? .locked : .continuousAutoExposure
+        }
+        if locks.contains(.focus) {
+            camera.focusMode = locked ? .locked : .continuousAutoFocus
         }
     }
 
@@ -111,6 +164,15 @@ final class CameraEngine: NSObject, @unchecked Sendable {
         camera.activeVideoMinFrameDuration = frameDuration
         camera.activeVideoMaxFrameDuration = frameDuration
         camera.unlockForConfiguration()
+        videoDevice = camera
+        locks = []
+        if camera.isExposureModeSupported(.locked), camera.isExposureModeSupported(.continuousAutoExposure) {
+            locks.insert(.exposure)
+        }
+        if camera.isFocusModeSupported(.locked), camera.isFocusModeSupported(.continuousAutoFocus) {
+            locks.insert(.focus)
+        }
+        try applyLock(false)
 
         // Upright portrait frames, not mirrored: the video shows what other people see.
         if let connection = videoOutput.connection(with: .video) {

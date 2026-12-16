@@ -32,6 +32,38 @@ struct RecorderView: View {
 
     var body: some View {
         ZStack {
+            if case .reviewing(let take) = model.phase {
+                TakeReviewView(take: take) { keep in
+                    Task { await model.finishReview(keep: keep) }
+                }
+            } else {
+                recorder
+            }
+        }
+        .background(.black)
+        .environment(\.colorScheme, .dark)
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .task { await model.prepare(resolution: resolution, frameRate: frameRate) }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            model.close()
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .background { Task { await model.stopForInterruption() } }
+        }
+        .onChange(of: model.isRecording) { showsControls = false }
+        .onChange(of: wordsPerMinute) { model.wordsPerMinute = wordsPerMinute }
+        .alert("Recording", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+    }
+
+    private var recorder: some View {
+        ZStack {
             CameraPreview(session: model.camera.session)
                 .ignoresSafeArea()
                 .onTapGesture { if model.isRecording { showsControls.toggle() } }
@@ -57,28 +89,8 @@ struct RecorderView: View {
                     .allowsHitTesting(false)
             }
         }
-        .background(.black)
         .foregroundStyle(.white)
-        .environment(\.colorScheme, .dark)
-        .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
-        .task { await model.prepare(resolution: resolution, frameRate: frameRate) }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
-            model.close()
-        }
-        .onChange(of: scenePhase) {
-            if scenePhase == .background { Task { await model.stopForInterruption() } }
-        }
-        .onChange(of: model.isRecording) { showsControls = false }
         .animation(.easeInOut(duration: 0.2), value: hidesControls)
-        .onChange(of: wordsPerMinute) { model.wordsPerMinute = wordsPerMinute }
-        .alert("Recording", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-            Button("OK") {}
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
     }
 
     private var strip: some View {
@@ -165,6 +177,19 @@ struct RecorderView: View {
                         .disabled(model.isBusy)
                         .opacity(model.isBusy ? 0.3 : 1)
                         Spacer()
+                        if !model.cameraLocks.isEmpty {
+                            Button {
+                                Task { await model.toggleCameraLock() }
+                            } label: {
+                                Image(systemName: model.isLocked ? "lock.fill" : "lock.open")
+                                    .font(.title3.weight(.semibold))
+                                    .foregroundStyle(model.isLocked ? Color.yellow : .white)
+                                    .frame(width: 48, height: 48)
+                            }
+                            .disabled(model.changingLock || !(model.phase == .ready || model.isRecording))
+                            .accessibilityLabel(model.cameraLocks.label)
+                            .accessibilityValue(model.isLocked ? "Locked" : "Automatic")
+                        }
                     }
                 }
             }
@@ -207,7 +232,7 @@ struct RecorderView: View {
         let showsStop = model.phase != .ready
         let isEnabled: Bool = switch model.phase {
         case .ready, .countdown, .recording: true
-        case .preparing, .unavailable, .saving: false
+        case .preparing, .unavailable, .saving, .reviewing: false
         }
         return Button { model.recordButtonTapped(countdown: countdown) } label: {
             ZStack {

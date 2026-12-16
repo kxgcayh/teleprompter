@@ -9,6 +9,7 @@ final class PromptTextView: UIView {
     private let textView = UITextView(usingTextLayoutManager: false)
     private var text = ""
     private var words: [ScriptWord] = []
+    private(set) var spokenLength = 0
     private var fontSize = 0.0
     private var lineTops: [CGFloat] = []
     private var laidOutSize = CGSize.zero
@@ -30,9 +31,21 @@ final class PromptTextView: UIView {
     required init?(coder: NSCoder) { fatalError("Not used from a storyboard") }
 
     func setScript(_ text: String, words: [ScriptWord]) {
+        spokenLength = 0
         self.text = text
         self.words = words
         layOutText()
+    }
+
+    /// TextKit and ScriptWord both use UTF-16 offsets. Recolor only the words that changed.
+    func dimSpokenWords(through index: Int) {
+        let end = words.indices.contains(index) ? NSMaxRange(words[index].range) : 0
+        guard end != spokenLength else { return }
+        let change = NSRange(location: min(end, spokenLength), length: abs(end - spokenLength))
+        let color = end > spokenLength ? UIColor.white.withAlphaComponent(0.48) : .white
+        spokenLength = end
+        guard NSMaxRange(change) <= textView.textStorage.length else { return }
+        textView.textStorage.addAttribute(.foregroundColor, value: color, range: change)
     }
 
     func setFontSize(_ size: Double) {
@@ -101,6 +114,10 @@ final class PromptTextView: UIView {
         textView.attributedText = NSAttributedString(string: text, attributes: [
             .font: font, .paragraphStyle: paragraph, .foregroundColor: UIColor.white,
         ])
+        if spokenLength > 0 {
+            textView.textStorage.addAttribute(.foregroundColor, value: UIColor.white.withAlphaComponent(0.48),
+                                              range: NSRange(location: 0, length: spokenLength))
+        }
         let layout = textView.layoutManager
         layout.ensureLayout(for: textView.textContainer)
         lineTops = words.map { word in
@@ -138,6 +155,7 @@ struct PromptText: UIViewRepresentable {
 
 struct PromptStrip: View {
     let prompt: PromptTextView
+    var topInset: CGFloat = 4
 
     @AppStorage(Setting.fontSize.key) private var fontSize = Setting.fontSize.value
     @AppStorage(Setting.textWidth.key) private var textWidth = Setting.textWidth.value
@@ -152,7 +170,7 @@ struct PromptStrip: View {
                 .scaleEffect(x: mirrorText ? -1 : 1)
                 .mask {
                     // Keep the active line readable at the top, even on a short strip.
-                    let height = max(geometry.size.height - 8, 1)
+                    let height = max(geometry.size.height, 1)
                     LinearGradient(stops: [
                         .init(color: .clear, location: 0),
                         .init(color: .black, location: 5 / height),
@@ -160,9 +178,10 @@ struct PromptStrip: View {
                         .init(color: .clear, location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                 }
-                .padding(.vertical, 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .padding(.top, topInset)
+        .padding(.bottom, 4)
         .frame(height: stripHeight)
         .background(.black.opacity(stripOpacity))
     }

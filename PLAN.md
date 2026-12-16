@@ -30,11 +30,20 @@ Build `d9f140e` on iPhone 15, iOS 27.2.1, December 16, 2026. Eleven checks passe
 - [x] Soft fade at the strip edges
 - [x] Live strip preview in Settings
 
+## Recorder improvements
+
+- [x] Dim spoken words in Follow voice
+- [x] Review a take, then keep it in Photos or confirm deletion
+- [x] Lock exposure and focus where supported
+
+### Pending device checks
+
+- [ ] Check dimming while repeating, dragging and switching scroll modes.
+- [ ] Review audio and video, keep one take, delete another and verify interrupted takes still save.
+- [ ] Check the lock under changing light and subject distance, then unlock and verify automatic adjustment resumes.
+
 ## Later: ideas
 
-- [ ] Dim the words already said
-- [ ] Review a take, then keep or delete it
-- [ ] Lock exposure and focus
 - [ ] Reading time in the script list
 
 ## Not planned

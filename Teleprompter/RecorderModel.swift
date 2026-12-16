@@ -12,10 +12,14 @@ final class RecorderModel {
         case countdown(Int)
         case recording(since: Date)
         case saving
+        case reviewing(TakeReview)
     }
 
     private(set) var phase = Phase.preparing
     private(set) var formatDescription = ""
+    private(set) var cameraLocks: CameraLocks = []
+    private(set) var isLocked = false
+    private(set) var changingLock = false
     private(set) var isPaused = false
     /// Why the text scrolls at fixed speed although voice mode is on.
     private(set) var fallbackReason: String?
@@ -75,7 +79,9 @@ final class RecorderModel {
         }
         guard !Task.isCancelled else { return }
         do {
-            formatDescription = try await camera.start(resolution: resolution, frameRate: frameRate) + " · " + codec.label
+            let (format, locks) = try await camera.start(resolution: resolution, frameRate: frameRate)
+            formatDescription = format + " · " + codec.label
+            cameraLocks = locks
             // The screen may have been closed while the camera was starting.
             if Task.isCancelled { camera.stop() } else { phase = .ready }
         } catch {
@@ -89,6 +95,18 @@ final class RecorderModel {
         camera.stop()
     }
 
+    func toggleCameraLock() async {
+        guard !changingLock, !cameraLocks.isEmpty, phase == .ready || isRecording else { return }
+        changingLock = true
+        defer { changingLock = false }
+        do {
+            try await camera.setLocked(!isLocked)
+            isLocked.toggle()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: Recording
 
     func recordButtonTapped(countdown: Bool) {
@@ -98,8 +116,8 @@ final class RecorderModel {
         case .countdown:
             cancelCountdown()
         case .recording:
-            Task { await stop() }
-        case .preparing, .unavailable, .saving:
+            Task { await stop(requestReview: true) }
+        case .preparing, .unavailable, .saving, .reviewing:
             break
         }
     }
@@ -140,7 +158,7 @@ final class RecorderModel {
         await stop()
     }
 
-    private func stop() async {
+    private func stop(requestReview: Bool = false) async {
         guard isRecording else { return }
         phase = .saving
         follower.stop()
@@ -148,23 +166,57 @@ final class RecorderModel {
         let background = UIApplication.shared.beginBackgroundTask()
         defer { UIApplication.shared.endBackgroundTask(background) }
 
-        if let take = await camera.stopRecording() {
-            do {
-                // Worth trying after a writer error too: the file is usually playable up to that point.
-                try await PhotoSaver.save(take.url)
-                if let error = take.error {
-                    errorMessage = "Recording stopped early: \(error.localizedDescription) The part before that is in Photos."
-                } else {
-                    notice = "Saved to Photos" + (take.droppedFrames > 0 ? " · \(take.droppedFrames) dropped frames" : "")
-                }
-            } catch {
-                errorMessage = "Could not save to Photos: \((take.error ?? error).localizedDescription) The video is in the Files app, under On My iPhone > Teleprompter."
-            }
-        } else {
-            errorMessage = "Nothing was recorded."
-        }
+        prompt.dimSpokenWords(through: -1)
         prompt.offset = 0
+        guard let take = await camera.stopRecording() else {
+            errorMessage = "Nothing was recorded."
+            phase = .ready
+            return
+        }
+        if let review = TakeReview(take: take, requested: requestReview,
+                                   active: UIApplication.shared.applicationState == .active) {
+            await camera.setReviewing(true)
+            phase = .reviewing(review)
+            return
+        }
+
+        // Save interruptions immediately, including playable fragments after a writer error.
+        await save(take.url, droppedFrames: take.droppedFrames, writerError: take.error)
         phase = .ready
+    }
+
+    func finishReview(keep: Bool) async {
+        guard case .reviewing(let review) = phase else { return }
+        phase = .saving
+        let background = UIApplication.shared.beginBackgroundTask()
+        defer { UIApplication.shared.endBackgroundTask(background) }
+        if keep {
+            await save(review.url, droppedFrames: review.droppedFrames)
+        } else {
+            do {
+                try review.delete()
+                notice = "Take deleted"
+            } catch {
+                phase = .reviewing(review)
+                errorMessage = "Could not delete the take. " + error.localizedDescription
+                return
+            }
+        }
+        await camera.setReviewing(false)
+        phase = .ready
+    }
+
+    private func save(_ url: URL, droppedFrames: Int, writerError: Error? = nil) async {
+        do {
+            try await PhotoSaver.save(url)
+            if let writerError {
+                errorMessage = "Recording stopped early: \(writerError.localizedDescription) The part before that is in Photos."
+            } else {
+                notice = "Saved to Photos" + (droppedFrames > 0 ? " · \(droppedFrames) dropped frames" : "")
+            }
+        } catch {
+            errorMessage = "Could not save to Photos: \(error.localizedDescription) The video is in the Files app, under On My iPhone > Teleprompter."
+        }
     }
 
     // MARK: Scrolling
@@ -176,6 +228,7 @@ final class RecorderModel {
     /// Moves the text by hand. Scrolling waits until the finger is lifted.
     func drag(by distance: CGFloat) {
         guard phase != .saving else { return }
+        prompt.dimSpokenWords(through: -1)
         isDragging = true
         prompt.offset -= distance
     }
@@ -192,6 +245,7 @@ final class RecorderModel {
         fallbackReason = nil
         isVoiceUnavailable = false
         leadIn = 0
+        prompt.dimSpokenWords(through: -1)
         switch scrollMode {
         case .fixed:
             follower.stop()
@@ -210,6 +264,7 @@ final class RecorderModel {
     private func follow(_ transcript: String) {
         guard isRecording, !isPaused, !isDragging, scrollMode == .voice else { return }
         if matcher.advance(heard: transcript) {
+            prompt.dimSpokenWords(through: matcher.position)
             follower.noteMatch()
             fallbackReason = nil
         }
@@ -218,6 +273,7 @@ final class RecorderModel {
     private func scroll(seconds: Double) {
         guard isRecording, !isPaused, !isDragging else { return }
         if scrollMode == .voice, !isVoiceUnavailable, fallbackReason == nil, follower.isStalled {
+            prompt.dimSpokenWords(through: -1)
             fallbackReason = "Voice not recognized"
         }
         if scrollMode == .fixed || fallbackReason != nil {

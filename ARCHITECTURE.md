@@ -18,6 +18,7 @@ PromptTextView <── scroll position ── RecorderModel <──> ScriptMatch
 | `ScriptViews.swift` | `Script` (SwiftData model), list and editor |
 | `SettingsView.swift`, `Settings.swift` | Settings screen; AppStorage keys and default values |
 | `RecorderView.swift` | Recorder screen and camera preview |
+| `TakeReview.swift` | Review eligibility, local playback and confirmed deletion |
 | `RecorderModel.swift` | Recording states, scrolling, fallback, saving to Photos |
 | `CameraEngine.swift` | Capture session and file writing |
 | `CaptureFormat.swift` | Chooses the camera format |
@@ -28,19 +29,25 @@ PromptTextView <── scroll position ── RecorderModel <──> ScriptMatch
 
 ## Recording states
 
-`preparing → ready → countdown → recording → saving → ready`
+`preparing → ready → countdown → recording → saving → reviewing → saving → ready`
 
-`unavailable` replaces `ready` when a permission is missing or the camera can't start. Leaving the app, a phone call or a writer error all end the take the same way as the Stop button, so the recorded part is kept.
+`unavailable` replaces `ready` when a permission is missing or the camera can't start.
+
+After a normal Stop, the writer closes the file in Documents. The app stops camera and microphone capture during playback. Keep moves the file into Photos. Delete requires confirmation and removes only that take. Capture resumes after either choice. A failed deletion returns to review. A failed Photos save leaves the file in Documents.
+
+Interruptions, background stops and writer errors bypass review and attempt to save the recorded portion immediately. If the app exits while reviewing, the file remains accessible in Files.
 
 ## Threads
 
 | Where | What runs there |
 | --- | --- |
 | Main | UI, `RecorderModel`, `ScriptMatcher`, recognition results |
-| `camera.session` queue | Session setup, start and stop |
+| `camera.session` queue | Session setup, start, stop and exposure/focus changes |
 | `camera.capture` queue | All video and audio buffers, and everything about the writer |
 
 `SpeechFollower.append` runs on the capture queue, so the data it shares with the main thread is behind a lock.
+
+The padlock controls only modes that support both locking and continuous adjustment for the selected camera format. A new recorder session starts in automatic mode.
 
 ## Follow voice
 
@@ -52,6 +59,8 @@ For Indonesian, the capture queue copies microphone samples into a stream holdin
 2. It compares them with the script from 60 words back to 80 words ahead, allowing for misheard, missing and extra words.
 3. Nearby matches may contain mistakes. Jumps of more than 15 words ahead or 3 back need at least 5 words that match almost exactly.
 4. The line with the next word to say moves to the top of the strip.
+
+The matched word index also sets the end of the dimmed prefix. TextKit recolors only the changed range, including when the speaker goes back. Dragging, switching modes, falling back to fixed speed and stopping clear the dimming.
 
 **Fallback to fixed speed** starts when recognition can't run, or after 3 seconds of speech with no new result, or 10 seconds of speech with no match. Only time with speech counts: in silence the text waits. The next match ends the fallback.
 

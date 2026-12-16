@@ -27,11 +27,14 @@ With a free Apple account the app stops opening after 7 days. Run it from Xcode 
 For Indonesian, select **Settings → Voice → Language → Indonesian**. Tap **Download Indonesian** if shown. Wait for **Indonesian ready offline**, then use **Follow voice**. The download only supplies Apple's language files. Your speech and script stay on the phone.
 
 1. Tap **+** to write a script, then tap the script to open the recorder.
-2. Tap the red button. Scrolling starts when recording starts.
-3. Tap the text strip to pause or resume scrolling. Recording continues.
-4. Drag the text to move it by hand. Dragging before you record sets where the take starts.
-5. The controls hide while recording. Tap the preview to show or hide them.
-6. Tap stop. The video goes to Photos.
+2. When the picture looks right, tap the open padlock to hold exposure and focus. A yellow lock means the supported controls are locked. Tap again to return to automatic adjustment.
+3. Tap the red button. Scrolling starts when recording starts. In **Follow voice**, words dim as the app recognizes them.
+4. Tap the text strip to pause or resume scrolling. Recording continues.
+5. Drag the text to move it by hand. Dragging before you record sets where the take starts.
+6. The controls hide while recording. Tap the preview to show or hide them.
+7. Tap Stop to review the take. Play it back, then choose **Keep in Photos** or **Delete**. Deleting requires confirmation.
+
+If you leave the app during recording or a call interrupts the take, the app tries to save the recorded portion to Photos automatically. A take awaiting review stays in Files under **On My iPhone → Teleprompter**.
 
 Drag the small handle under the text to resize the strip. To move your eyes less, lower **Text width** in Settings.
 
