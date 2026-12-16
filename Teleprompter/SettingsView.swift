@@ -17,6 +17,8 @@ struct SettingsView: View {
     @AppStorage(Setting.language.key) private var language = Setting.language.value
     @AppStorage(Setting.countdown.key) private var countdown = Setting.countdown.value
 
+    private enum ModelState { case checking, missing, downloading, installed, failed }
+    @State private var modelState = ModelState.checking
     @State private var languages: [String] = []
 
     var body: some View {
@@ -51,10 +53,17 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.navigationLink)
+                    if language == IndonesianDictation.language {
+                        modelStatus
+                    }
                 } header: {
                     Text("Voice")
                 } footer: {
-                    Text("Only languages this iPhone can recognize on the device are listed. For any other language, use fixed speed.")
+                    if language == IndonesianDictation.language && modelState != .installed {
+                        Text("Download the Indonesian language files once to follow your voice offline. Until then, the script scrolls at fixed speed.")
+                    } else {
+                        Text("Voice recognition runs on this iPhone. For other languages, use fixed speed.")
+                    }
                 }
                 Section {
                     NavigationLink("Text strip") { stripSettings }
@@ -66,6 +75,33 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .task { languages = await Self.onDeviceLanguages() }
+        }
+    }
+
+    @ViewBuilder private var modelStatus: some View {
+        switch modelState {
+        case .checking:
+            ProgressView("Checking Indonesian…")
+                .task {
+                    let status = await AssetInventory.status(forModules: [IndonesianDictation.module()])
+                    modelState = status == .installed ? .installed : .missing
+                }
+        case .missing, .failed:
+            Button(modelState == .failed ? "Retry Indonesian download" : "Download Indonesian") {
+                modelState = .downloading
+            }
+        case .downloading:
+            ProgressView("Downloading Indonesian…")
+                .task {
+                    do {
+                        try await IndonesianDictation.install()
+                        modelState = .installed
+                    } catch {
+                        modelState = .failed
+                    }
+                }
+        case .installed:
+            Label("Indonesian ready offline", systemImage: "checkmark.circle")
         }
     }
 
@@ -99,9 +135,11 @@ struct SettingsView: View {
     /// Off the main thread, because it creates a recognizer for every language.
     private nonisolated static func onDeviceLanguages() async -> [String] {
         await Task.detached {
-            SFSpeechRecognizer.supportedLocales()
+            let supported = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: IndonesianDictation.language)) != nil
+            let legacy = SFSpeechRecognizer.supportedLocales()
                 .filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true }
                 .map { $0.identifier(.bcp47) }
+            return IndonesianDictation.languages(legacy: legacy, supported: supported)
                 .sorted { (Locale.current.localizedString(forIdentifier: $0) ?? $0) < (Locale.current.localizedString(forIdentifier: $1) ?? $1) }
         }.value
     }

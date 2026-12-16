@@ -1,12 +1,16 @@
 # Plan
 
-## Now: investigate Indonesian voice following
+## Indonesian voice following
 
-Indonesian was listed in iOS Settings → General → Language & Region but was missing from the app’s voice language list. Check whether this iPhone supports on-device speech recognition for Indonesian before adding more features.
+- [x] Confirmed that Apple offers Indonesian through DictationTranscriber on the iPhone 15. Downloaded its offline model.
+- [x] Streamed generated Indonesian speech through SpeechFollower on the phone. All 23 words matched, with the first match after about 1.1 seconds.
+- [x] In a live iPhone 15 test, Indonesian voice following worked as well as English.
+- [ ] Check Indonesian following after a pause, a skipped sentence and a drag.
+- [ ] Check video, audio sync and dropped frames during a 4K60 take in Indonesian.
 
 ## iPhone test results
 
-Build `d9f140e` on iPhone 15, iOS 27.2.1, December 16, 2026. Eleven checks passed and one issue remains open.
+Build `d9f140e` on iPhone 15, iOS 27.2.1, December 16, 2026. Eleven checks passed. The Indonesian follow-up is above.
 
 - [x] The English recording was upright, with audio in sync.
 - [x] The saved video showed no text strip.
@@ -15,7 +19,7 @@ Build `d9f140e` on iPhone 15, iOS 27.2.1, December 16, 2026. Eleven checks passe
 - [x] Voice following in English handled normal reading, a five-second silence, a skipped sentence and a repeated sentence.
 - [x] Scrolling switched to fixed speed and returned to voice following.
 - [x] Leaving the app during a take preserved the recorded portion.
-- [ ] Indonesian was missing from the app’s language list. Voice following in Indonesian remains untested.
+- Indonesian was missing from this build’s language list despite being enabled in iOS.
 - [x] Voice following resumed at the new sentence after dragging the text.
 - [x] Dragging the text and resizing the strip felt natural.
 - [x] The Settings preview matched the recorder, and the top line stayed readable while scrolling.

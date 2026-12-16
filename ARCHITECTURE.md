@@ -22,6 +22,7 @@ PromptTextView <── scroll position ── RecorderModel <──> ScriptMatch
 | `CameraEngine.swift` | Capture session and file writing |
 | `CaptureFormat.swift` | Chooses the camera format |
 | `SpeechFollower.swift` | Speech recognition, and telling speech from silence |
+| `IndonesianDictation.swift` | Indonesian language files, audio conversion and streaming dictation |
 | `ScriptMatcher.swift` | Finds the spoken words in the script |
 | `PromptTextView.swift` | Shared strip layout and fades. The recorder tracks word positions and requests per-frame ticks. Settings uses a static sample without ticks. |
 
@@ -42,6 +43,10 @@ PromptTextView <── scroll position ── RecorderModel <──> ScriptMatch
 `SpeechFollower.append` runs on the capture queue, so the data it shares with the main thread is behind a lock.
 
 ## Follow voice
+
+Settings includes Indonesian when Apple's DictationTranscriber supports `id-ID`. AssetInventory checks and downloads the model. The older SFSpeechRecognizer reports no offline support for Indonesian on the test phone. Other languages continue using that recognizer with on-device recognition required.
+
+For Indonesian, the capture queue copies microphone samples into a stream holding at most 64 buffers. SpeechAnalyzer consumes them in order, converting to its preferred audio format off the capture queue. Partial results go to the same matcher as the other languages. Stopping or dragging cancels the old session and invalidates pending results.
 
 1. Each partial transcript goes to `ScriptMatcher`, which uses only the last 8 words, then the last 5 if that fails.
 2. It compares them with the script from 60 words back to 80 words ahead, allowing for misheard, missing and extra words.

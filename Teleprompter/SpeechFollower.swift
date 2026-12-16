@@ -10,12 +10,15 @@ final class SpeechFollower: @unchecked Sendable {
 
     private var recognizer: SFSpeechRecognizer?
     private var task: SFSpeechRecognitionTask?
+    private var dictationTask: Task<Void, Never>?
     private var generation = 0
     private var lastTranscript = ""
 
     private let lock = NSLock()
     // Guarded by `lock`.
     private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var dictationInput: AsyncStream<AVAudioPCMBuffer>.Continuation?
+    private var dictationEnded = false
     private var voice = VoiceActivity()
     private var speechSinceResult = 0.0
     private var speechSinceMatch = 0.0
@@ -30,14 +33,19 @@ final class SpeechFollower: @unchecked Sendable {
     func start(language: String) -> String? {
         stop()
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else { return "Speech recognition not allowed" }
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)) else { return "Language not supported" }
-        guard recognizer.supportsOnDeviceRecognition else { return "Language not available on device" }
-        self.recognizer = recognizer
         lock.withLock {
             voice = VoiceActivity()
+            dictationEnded = false
             speechSinceResult = 0
             speechSinceMatch = 0
         }
+        if language == IndonesianDictation.language {
+            startDictation()
+            return nil
+        }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)) else { return "Language not supported" }
+        guard recognizer.supportsOnDeviceRecognition else { return "Language not available on device" }
+        self.recognizer = recognizer
         beginTask()
         return nil
     }
@@ -47,13 +55,19 @@ final class SpeechFollower: @unchecked Sendable {
         task?.cancel()
         task = nil
         recognizer = nil
-        lock.withLock { request = nil }
+        dictationTask?.cancel()
+        dictationTask = nil
+        lock.withLock {
+            request = nil
+            dictationInput?.finish()
+            dictationInput = nil
+        }
     }
 
     /// True when someone is talking but nothing useful comes back. Silence is not a stall:
     /// the text should wait while the speaker takes a breath.
     var isStalled: Bool {
-        lock.withLock { speechSinceResult > 3 || speechSinceMatch > 10 }
+        lock.withLock { dictationEnded || speechSinceResult > 3 || speechSinceMatch > 10 }
     }
 
     func noteMatch() {
@@ -62,14 +76,53 @@ final class SpeechFollower: @unchecked Sendable {
 
     func append(_ buffer: CMSampleBuffer) {
         lock.withLock {
-            guard let request else { return }
-            request.appendAudioSampleBuffer(buffer)
+            if let request {
+                request.appendAudioSampleBuffer(buffer)
+            } else if let dictationInput {
+                if let copy = IndonesianDictation.copyAudio(buffer) { dictationInput.yield(copy) }
+            } else {
+                return
+            }
             let duration = CMSampleBufferGetDuration(buffer).seconds
             if duration.isFinite, let level = buffer.decibels, voice.isSpeech(level: level, duration: duration) {
                 speechSinceResult += duration
                 speechSinceMatch += duration
             }
         }
+    }
+
+    private func startDictation() {
+        let current = generation
+        lastTranscript = ""
+        let (audio, input) = AsyncStream<AVAudioPCMBuffer>.makeStream(bufferingPolicy: .bufferingNewest(64))
+        lock.withLock { dictationInput = input }
+        dictationTask = Task { [weak self] in
+            do {
+                try await IndonesianDictation.run(audio: audio) { [weak self] transcript in
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.generation == current else { return }
+                        self.receive(transcript)
+                    }
+                }
+            } catch {
+                // A missing model or audio failure must not stop the recording.
+            }
+            guard !Task.isCancelled else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.generation == current else { return }
+                self.lock.withLock {
+                    self.dictationInput = nil
+                    self.dictationEnded = true
+                }
+            }
+        }
+    }
+
+    private func receive(_ transcript: String) {
+        guard !transcript.isEmpty, transcript != lastTranscript else { return }
+        lastTranscript = transcript
+        lock.withLock { speechSinceResult = 0 }
+        onTranscript?(transcript)
     }
 
     private func beginTask() {
@@ -90,11 +143,7 @@ final class SpeechFollower: @unchecked Sendable {
             let isOver = error != nil || result?.isFinal == true
             DispatchQueue.main.async {
                 guard let self, self.generation == current else { return }
-                if let transcript, !transcript.isEmpty, transcript != self.lastTranscript {
-                    self.lastTranscript = transcript
-                    self.lock.withLock { self.speechSinceResult = 0 }
-                    self.onTranscript?(transcript)
-                }
+                if let transcript { self.receive(transcript) }
                 // Tasks end by themselves after silence or an error, so start the next one.
                 // If that keeps failing, `isStalled` turns true and scrolling falls back to fixed speed.
                 if isOver {

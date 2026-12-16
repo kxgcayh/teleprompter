@@ -24,6 +24,8 @@ With a free Apple account the app stops opening after 7 days. Run it from Xcode 
 
 ## Use it
 
+For Indonesian, select **Settings → Voice → Language → Indonesian**. Tap **Download Indonesian** if shown. Wait for **Indonesian ready offline**, then use **Follow voice**. The download only supplies Apple's language files. Your speech and script stay on the phone.
+
 1. Tap **+** to write a script, then tap the script to open the recorder.
 2. Tap the red button. Scrolling starts when recording starts.
 3. Tap the text strip to pause or resume scrolling. Recording continues.
@@ -37,7 +39,7 @@ Drag the small handle under the text to resize the strip. To move your eyes less
 
 | Problem | What to do |
 | --- | --- |
-| A language is missing in Settings | This iPhone can't recognize it on the device. Use fixed speed. |
+| A language is missing in Settings | Use fixed speed if the app can't offer offline recognition for that language. |
 | "Voice not recognized, fixed speed" | The app hears you but can't follow. It switches back when it finds your place. |
 | Many dropped frames, or the phone gets hot | Choose 30 fps or 1080p in Settings. |
 | The video is not in Photos | Look in the Files app: On My iPhone > Teleprompter. |
