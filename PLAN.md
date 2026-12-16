@@ -1,23 +1,25 @@
 # Plan
 
-## Now: test on the iPhone
+## Now: investigate Indonesian voice following
 
-The app builds and its unit tests pass. None of this has been tested on a real device yet:
+Indonesian was listed in iOS Settings → General → Language & Region but was missing from the app’s voice language list. Check whether this iPhone supports on-device speech recognition for Indonesian before adding more features.
 
-- [ ] The video is upright, and sound and lips match
-- [ ] The text strip is not in the video
-- [ ] The recorder shows the expected format (about 4K, 60 fps)
-- [ ] A 5-minute take has few or no dropped frames, and the phone doesn't get too hot
-- [ ] Follow voice: normal reading, a 5-second silence, a skipped sentence, a repeated sentence
-- [ ] Fallback to fixed speed, and back to following
-- [ ] Leaving the app during a take keeps the recorded part
-- [ ] Is Indonesian in the language list in Settings?
-- [ ] Follow voice: drag the text to another sentence and read from there. It should follow from the new place
-- [ ] Dragging the text and the strip's bottom handle feels right with a finger
-- [ ] Compare Settings → Text strip with the recorder and check that the top line stays readable while scrolling
-- [ ] The app icon looks good on the home screen
+## iPhone test results
 
-Fix what fails here before adding more.
+Build `d9f140e` on iPhone 15, iOS 27.2.1, December 16, 2026. Eleven checks passed and one issue remains open.
+
+- [x] The English recording was upright, with audio in sync.
+- [x] The saved video showed no text strip.
+- [x] The recorder showed 4K at 60 fps.
+- [x] During a five-minute take, the phone felt about as warm as when using Camera. No dropped frames were observed.
+- [x] Voice following in English handled normal reading, a five-second silence, a skipped sentence and a repeated sentence.
+- [x] Scrolling switched to fixed speed and returned to voice following.
+- [x] Leaving the app during a take preserved the recorded portion.
+- [ ] Indonesian was missing from the app’s language list. Voice following in Indonesian remains untested.
+- [x] Voice following resumed at the new sentence after dragging the text.
+- [x] Dragging the text and resizing the strip felt natural.
+- [x] The Settings preview matched the recorder, and the top line stayed readable while scrolling.
+- [x] The app icon looked good on the Home Screen.
 
 ## UI polish
 
