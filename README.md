@@ -1,18 +1,20 @@
 # Teleprompter
 
-A personal iPhone teleprompter. It records with the front camera while the script scrolls in a strip right below the Dynamic Island, so your eyes stay near the lens.
+Read your script just below the Dynamic Island while you record with the front camera. The text can follow your voice or scroll at a steady speed. When you stop, play back the take and decide whether to keep it in Photos or delete it.
 
 Portrait only, iOS 26 or later, built for an iPhone 15. No accounts, no server, no third-party packages.
 
-![Teleprompter screens showing the script list, editor, settings, recording controls, and text strip preview](Screenshots/overview.png)
+![Scripts, editor, settings, text strip preview, recorder, countdown, voice following, paused scrolling and take review](Screenshots/overview.png)
+
+[View full-size screenshots](Screenshots/). The simulator uses a black background for the camera and a blank sample video for playback. Recording states are simulated.
 
 ## Features
 
-- Saved scripts: create, edit, swipe to delete
-- **Follow voice**: the text follows what you say, using on-device speech recognition
-- **Fixed speed**: the text scrolls at a set number of words per minute
-- Records at the best 16:9 resolution and frame rate the front camera offers, and saves to Photos
-- Settings for video format, scrolling, language, and the look of the strip
+- Write and edit scripts on your phone. Swipe to delete a script.
+- **Follow voice** dims words as you say them. Speech recognition runs on the phone, including for Indonesian once you download the language files.
+- **Fixed speed** scrolls at the words per minute you choose. Pause or drag the text while the camera keeps recording.
+- Preview the text strip in Settings and adjust its size, width, opacity and mirroring.
+- Choose the recording format and lock exposure and focus where the camera supports them.
 
 ## Run it on your iPhone
 
