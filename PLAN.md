@@ -14,9 +14,15 @@ The app builds and its unit tests pass. None of this has been tested on a real d
 - [ ] Is Indonesian in the language list in Settings?
 - [ ] Follow voice: drag the text to another sentence and read from there. It should follow from the new place
 - [ ] Dragging the text and the strip's bottom handle feels right with a finger
+- [ ] Compare Settings → Text strip with the recorder and check that the top line stays readable while scrolling
 - [ ] The app icon looks good on the home screen
 
 Fix what fails here before adding more.
+
+## UI polish
+
+- [x] Soft fade at the strip edges
+- [x] Live strip preview in Settings
 
 ## Later: ideas
 
@@ -24,8 +30,6 @@ Fix what fails here before adding more.
 - [ ] Review a take, then keep or delete it
 - [ ] Lock exposure and focus
 - [ ] Reading time in the script list
-- [ ] Soft fade at the strip edges
-- [ ] Live strip preview in Settings
 
 ## Not planned
 

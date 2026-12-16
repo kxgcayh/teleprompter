@@ -10,10 +10,7 @@ struct RecorderView: View {
     @AppStorage(Setting.frameRate.key) private var frameRate = Setting.frameRate.value
     @AppStorage(Setting.wordsPerMinute.key) private var wordsPerMinute = Setting.wordsPerMinute.value
     @AppStorage(Setting.fontSize.key) private var fontSize = Setting.fontSize.value
-    @AppStorage(Setting.textWidth.key) private var textWidth = Setting.textWidth.value
     @AppStorage(Setting.stripHeight.key) private var stripHeight = Setting.stripHeight.value
-    @AppStorage(Setting.stripOpacity.key) private var stripOpacity = Setting.stripOpacity.value
-    @AppStorage(Setting.mirrorText.key) private var mirrorText = Setting.mirrorText.value
     @AppStorage(Setting.countdown.key) private var countdown = Setting.countdown.value
 
     @State private var model: RecorderModel
@@ -85,13 +82,7 @@ struct RecorderView: View {
     }
 
     private var strip: some View {
-        PromptText(view: model.prompt, fontSize: fontSize)
-            .scaleEffect(x: mirrorText ? -1 : 1)
-            .containerRelativeFrame(.horizontal) { width, _ in max(width - 32, 0) * textWidth }
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity)
-            .frame(height: stripHeight)
-            .background(.black.opacity(stripOpacity))
+        PromptStrip(prompt: model.prompt)
             .contentShape(Rectangle())
             .onTapGesture { model.togglePause() }
             .gesture(DragGesture(minimumDistance: 10).updating($textDrag) { value, state, _ in state = value.translation.height })

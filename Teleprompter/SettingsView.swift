@@ -56,12 +56,8 @@ struct SettingsView: View {
                 } footer: {
                     Text("Only languages this iPhone can recognize on the device are listed. For any other language, use fixed speed.")
                 }
-                Section("Text strip") {
-                    slider("Text size", text: "\(Int(fontSize)) pt", value: $fontSize, in: Setting.fontRange, step: 2)
-                    slider("Text width", text: textWidth.formatted(.percent.precision(.fractionLength(0))), value: $textWidth, in: Setting.textWidthRange, step: 0.05)
-                    slider("Height", text: "\(Int(stripHeight)) pt", value: $stripHeight, in: Setting.stripHeightRange, step: 10)
-                    slider("Opacity", text: stripOpacity.formatted(.percent.precision(.fractionLength(0))), value: $stripOpacity, in: 0...1, step: 0.05)
-                    Toggle("Mirror text", isOn: $mirrorText)
+                Section {
+                    NavigationLink("Text strip") { stripSettings }
                 }
             }
             .navigationTitle("Settings")
@@ -71,6 +67,22 @@ struct SettingsView: View {
             }
             .task { languages = await Self.onDeviceLanguages() }
         }
+    }
+
+    private var stripSettings: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    slider("Text size", text: "\(Int(fontSize)) pt", value: $fontSize, in: Setting.fontRange, step: 2)
+                    slider("Text width", text: textWidth.formatted(.percent.precision(.fractionLength(0))), value: $textWidth, in: Setting.textWidthRange, step: 0.05)
+                    slider("Height", text: "\(Int(stripHeight)) pt", value: $stripHeight, in: Setting.stripHeightRange, step: 10)
+                    slider("Opacity", text: stripOpacity.formatted(.percent.precision(.fractionLength(0))), value: $stripOpacity, in: 0...1, step: 0.05)
+                    Toggle("Mirror text", isOn: $mirrorText)
+                }
+            }
+            StripPreview()
+        }
+        .navigationTitle("Text strip")
     }
 
     private func slider(_ name: String, text: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double) -> some View {
@@ -92,5 +104,24 @@ struct SettingsView: View {
                 .map { $0.identifier(.bcp47) }
                 .sorted { (Locale.current.localizedString(forIdentifier: $0) ?? $0) < (Locale.current.localizedString(forIdentifier: $1) ?? $1) }
         }.value
+    }
+}
+
+private struct StripPreview: View {
+    @State private var sample: PromptTextView = {
+        let view = PromptTextView(frame: .zero)
+        view.setScript("""
+        Look into the lens and take a breath. When you're ready, start speaking at your own pace.
+        Leave a little space between ideas. A short pause gives your audience time to listen.
+        Keep your eyes near the top of the screen and let the words come to you.
+        """, words: [])
+        return view
+    }()
+
+    var body: some View {
+        PromptStrip(prompt: sample)
+            .background(LinearGradient(colors: [.indigo, .teal], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

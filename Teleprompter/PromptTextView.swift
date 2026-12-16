@@ -116,7 +116,7 @@ final class PromptTextView: UIView {
         super.didMoveToWindow()
         link?.invalidate()
         link = nil
-        if window != nil {
+        if window != nil, onTick != nil {
             link = CADisplayLink(target: self, selector: #selector(tick))
             link?.add(to: .main, forMode: .common)
         }
@@ -134,4 +134,36 @@ struct PromptText: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PromptTextView { view }
     func updateUIView(_ view: PromptTextView, context: Context) { view.setFontSize(fontSize) }
+}
+
+struct PromptStrip: View {
+    let prompt: PromptTextView
+
+    @AppStorage(Setting.fontSize.key) private var fontSize = Setting.fontSize.value
+    @AppStorage(Setting.textWidth.key) private var textWidth = Setting.textWidth.value
+    @AppStorage(Setting.stripHeight.key) private var stripHeight = Setting.stripHeight.value
+    @AppStorage(Setting.stripOpacity.key) private var stripOpacity = Setting.stripOpacity.value
+    @AppStorage(Setting.mirrorText.key) private var mirrorText = Setting.mirrorText.value
+
+    var body: some View {
+        GeometryReader { geometry in
+            PromptText(view: prompt, fontSize: fontSize)
+                .frame(width: max(geometry.size.width - 32, 0) * textWidth)
+                .scaleEffect(x: mirrorText ? -1 : 1)
+                .mask {
+                    // Keep the active line readable at the top, even on a short strip.
+                    let height = max(geometry.size.height - 8, 1)
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black, location: 5 / height),
+                        .init(color: .black, location: 1 - min(24 / height, 0.2)),
+                        .init(color: .clear, location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(height: stripHeight)
+        .background(.black.opacity(stripOpacity))
+    }
 }

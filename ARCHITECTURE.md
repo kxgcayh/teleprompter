@@ -23,7 +23,7 @@ PromptTextView <── scroll position ── RecorderModel <──> ScriptMatch
 | `CaptureFormat.swift` | Chooses the camera format |
 | `SpeechFollower.swift` | Speech recognition, and telling speech from silence |
 | `ScriptMatcher.swift` | Finds the spoken words in the script |
-| `PromptTextView.swift` | Draws the text, knows the line of each word, gives the per-frame tick |
+| `PromptTextView.swift` | Shared strip layout and fades. The recorder tracks word positions and requests per-frame ticks. Settings uses a static sample without ticks. |
 
 ## Recording states
 
