@@ -2,21 +2,63 @@
 
 Personal iOS teleprompter for one user and one phone (iPhone 15). Keep it simple and solid. Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing recording, speech or scrolling, and [PLAN.md](PLAN.md) for what is next.
 
-## Commands
+## Think before coding
 
-Build for iPhone, without signing:
+- Read the relevant code, tests, and docs first. State assumptions that affect the result.
+- If different interpretations would change the solution, explain the tradeoff and ask one focused question. Make routine, reversible choices yourself.
+- Point out a simpler approach when it would meet the same goal.
+
+## Keep it simple
+
+- Solve the requested problem with the smallest clear change. Prefer existing patterns and native Apple frameworks.
+- Skip speculative features, unrequested settings, single-use abstractions, and checks for impossible states.
+
+## Limit the diff
+
+- Match the surrounding style. Leave unrelated code, comments, and formatting alone.
+- Remove imports, variables, and functions your changes made unused. Mention unrelated problems or dead code without changing them.
+- Review the final diff. Every changed line should serve the request.
+
+## Define and verify success
+
+- Decide how to tell the change works. For multi-step tasks, share a brief plan with a check for each step.
+- For bugs, write a failing test when practical, then run it and related tests after the fix. For refactors, run affected tests before and after.
+- Fix failures within scope and rerun the relevant checks. Report what passed and what still needs verification.
+
+## Test by feature
+
+During development, run only the suites for the features affected by the change. For documentation-only changes, review the diff and run `git diff --check`.
+
+| Feature | Test suite |
+| --- | --- |
+| Script matching | `ScriptMatcherTests` |
+| Camera format selection | `CaptureFormatTests` |
+| Voice activity | `VoiceActivityTests` |
+| Indonesian dictation | `IndonesianDictationTests` |
+| Prompt strip | `PromptStripTests` |
+| Recorder behavior | `RecorderPolishTests` |
+
+For example, run the script matching tests with the command below. Replace the suite name as needed. Repeat `-only-testing` in the same command for each additional suite.
 
 ```sh
-xcodebuild -project Teleprompter.xcodeproj -scheme Teleprompter -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Teleprompter.xcodeproj -scheme Teleprompter \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -only-testing:TeleprompterTests/ScriptMatcherTests test
 ```
 
-Run the unit tests:
+## Before building the app
+
+Run the full suite only before an app build. A feature change alone does not require a build. Compilation by the test runner does not trigger this rule.
 
 ```sh
 xcodebuild -project Teleprompter.xcodeproj -scheme Teleprompter -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
 
-Run both before saying a change is done.
+Build for iPhone only after the full suite passes. For an unsigned build, run the following command.
+
+```sh
+xcodebuild -project Teleprompter.xcodeproj -scheme Teleprompter -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+```
 
 ## Project rules
 
